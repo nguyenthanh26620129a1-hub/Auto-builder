@@ -1,0 +1,27 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: unzip -o meish-addon-1.21.11.zip
+      - run: |
+          mkdir -p libs
+          for m in litematica malilib; do
+            url=$(curl -sfG "https://api.modrinth.com/v2/project/$m/version" \
+              --data-urlencode 'loaders=["fabric"]' \
+              --data-urlencode 'game_versions=["1.21.11"]' \
+              | jq -r '.[0].files[0].url')
+            curl -sfL "$url" -o "libs/$m.jar"
+          done
+      - run: chmod +x gradlew && ./gradlew build --no-daemon
+      - run: gh release create meish-${{ github.run_number }} build/libs/*.jar --title Meish --notes "by meish"
+        env:
+          GH_TOKEN: ${{ github.token }}
